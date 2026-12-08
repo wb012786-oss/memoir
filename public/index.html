@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>人生回忆录</title>
+<style>
+:root{--f:24px;--bg:#fbf6ec;--ink:#2b2118;--main:#a4472b;--card:#fff;--line:#e5d9c3}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1812;--ink:#f1e8d8;--card:#2a231a;--line:#4a3f30;--main:#e08a62}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:var(--f)/1.7 "PingFang SC","Microsoft YaHei",sans-serif}
+#app{max-width:760px;margin:auto;padding:16px 16px 90px}h1{font-size:1.3em;margin:.2em 0}h2{font-size:1.15em}
+button{font:inherit;min-height:56px;padding:8px 20px;border-radius:14px;border:2px solid var(--main);background:var(--card);color:var(--main);cursor:pointer;margin:4px 4px 4px 0}
+button.p{background:var(--main);color:#fff}button.s{min-height:40px;font-size:.7em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:12px 0}
+textarea,input{width:100%;font:inherit;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}textarea{min-height:200px}
+.q{display:block;width:100%;text-align:left;border-color:var(--line);color:var(--ink)}.q.on{border-color:var(--main);background:#a4472b18}
+.tip{font-size:.75em;opacity:.75}.bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.pre{white-space:pre-wrap}.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 22px;border-radius:30px;font-size:.8em;z-index:9}
+@media print{.no{display:none!important}body{background:#fff;color:#000;font-size:16pt}.card{border:0}}
+</style></head><body><div id="app"></div><script>
+const CH=[
+{id:'c1',e:'🌾',t:'童年时光',q:['您出生在哪里？家里有什么人？','小时候住的房子是什么样的？','小时候最爱吃的是什么？谁做的？','小时候和小伙伴玩什么游戏？','印象最深的一件童年的事','父母是什么样的人？对您说过什么话？']},
+{id:'c2',e:'📚',t:'求学岁月',q:['上学的路怎么走？','哪位老师您一直记得？','学生时代最开心的一件事','那时候最艰难的事','有没有想学却没能学成的事？','当年的同学后来怎样了？']},
+{id:'c3',e:'🔧',t:'工作与奋斗',q:['第一份工作是怎么得到的？','第一次拿工资，怎么花的？','工作中最自豪的一件事','遇到过什么难关，怎么熬过来的？','有哪些好同事、好师傅？','当年的工作和现在有什么不同？']},
+{id:'c4',e:'💞',t:'爱情与家庭',q:['您和老伴是怎么认识的？','结婚那天是什么样的？','第一个孩子出生时的心情','家里最热闹的一个节日','您是怎么教育孩子的？','夫妻间最难忘的一件小事']},
+{id:'c5',e:'🌄',t:'人生转折与难忘事',q:['人生中最重要的一次决定','最感激的一个人，为什么？','最艰难的一段日子，是怎么过来的？','最开心的一天','有什么遗憾，现在怎么看？','时代的大变化，您亲眼见过什么？']},
+{id:'c6',e:'🍃',t:'想对后辈说的话',q:['您最想让孩子们记住什么？','您觉得做人最重要的是什么？','您的拿手菜、家传的做法','给孙辈的一句话','您的一生中学到的最大道理','还有什么想说的？']}];
+const $=s=>document.querySelector(s),app=$('#app'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S=JSON.parse(localStorage.ms||'null')||{profile:{},stories:{},font:24,proUntil:0,freeLeft:1,msgs:[],share:''},KEY=localStorage.mk||'',sy,cur={};
+const toast=t=>{const d=document.createElement('div');d.className='toast no';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2600)};
+const font=()=>document.documentElement.style.setProperty('--f',S.font+'px');font();
+const save=()=>{localStorage.ms=JSON.stringify(S);clearTimeout(sy);sy=setTimeout(push,2500)};
+async function api(p,o={}){const r=await fetch('/api'+p,{method:o.m||(o.b?'POST':'GET'),headers:{'Content-Type':'application/json','x-key':KEY},body:o.b?JSON.stringify(o.b):undefined});
+const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'网络不通'),{status:r.status});return j}
+function mergeSt(a={},b={}){const o={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){const x=a[k]||{entries:[]},y=b[k]||{entries:[]},m={};for(const e of [...x.entries,...y.entries])if(!m[e.id]||e.t>m[e.id].t)m[e.id]=e;
+o[k]={entries:Object.values(m).sort((p,q)=>p.id<q.id?-1:1),memoir:(y.mt||0)>(x.mt||0)?y.memoir:x.memoir,mt:Math.max(x.mt||0,y.mt||0)}}return o}
+async function push(){if(!KEY)return;try{const r=await api('/me',{m:'PUT',b:{profile:S.profile,stories:S.stories}});S.stories=mergeSt(S.stories,r.stories);Object.assign(S,{msgs:r.msgs,share:r.share,proUntil:r.proUntil,freeLeft:r.freeLeft});localStorage.ms=JSON.stringify(S)}catch(e){if(e.status===401){KEY='';delete localStorage.mk}}}
+async function boot(){const m=location.pathname.match(/^\/s\/(\w+)/);if(m)return shareView(m[1]);
+if(!KEY){try{KEY=(await api('/init',{b:{}})).key;localStorage.mk=KEY}catch{}}
+await push();S.profile.name?home():welcome()}
+const ents=c=>((S.stories[c]||{}).entries||[]).filter(e=>!e.del);
+const pro=()=>S.proUntil>Date.now();
+function head(back,title){return`<div class="bar no"><div>${back?'<button onclick="home()">← 返回</button>':''}</div><div><button class="s" onclick="fs(-2)">字小</button><button class="s" onclick="fs(2)">字大</button></div></div><h1>${title}</h1>`}
+function fs(d){S.font=Math.min(40,Math.max(18,S.font+d));font();save()}
+function welcome(){app.innerHTML=`${head(0,'📖 人生回忆录')}<div class="card"><p>您好！这里不用着急，想到哪儿说到哪儿。<br>您说的每一句话，都会替您保存好，将来留给孩子们。</p>
+<p>请问怎么称呼您？</p><input id="n" placeholder="例如：王爷爷 / 李奶奶"><p>哪一年出生的？（可不填）</p><input id="b" type="number" placeholder="例如 1952"><button class="p" onclick="S.profile={name:n.value.trim(),birth:b.value};if(!S.profile.name)return toast('请先写下称呼');save();home()">开始</button></div>`}
+function home(){const asks=(S.msgs||[]).filter(m=>m.kind==='ask'&&!m.done),total=CH.reduce((s,c)=>s+ents(c.id).length,0);
+app.innerHTML=`${head(0,'📖 '+esc(S.profile.name||'')+'的人生回忆录')}<p class="tip">已记下 ${total} 段故事。累了就歇歇，内容都自动保存。</p>
+${asks.map(m=>`<div class="card" style="border-color:var(--main)">💌 <b>${esc(m.name)}</b> 想听您讲：<br>${esc(m.text)}<br><button class="p" onclick="openQ('${m.id}')">我来讲讲</button></div>`).join('')}
+${CH.map(c=>`<div class="card bar" onclick="chap('${c.id}')" style="cursor:pointer"><span>${c.e} ${c.t}</span><span class="tip">${ents(c.id).length?ents(c.id).length+'段':'还没讲'}</span></div>`).join('')}
+<button class="p" onclick="book()">📕 我的回忆录</button><button onclick="fam()">👨‍👩‍👧 分享给家人</button><button onclick="settings()">⚙️ 设置/备份</button>`}
+function openQ(id){const m=S.msgs.find(x=>x.id===id);cur={c:'c5',q:m.text,ask:id};chap('c5',m.text,id)}
+function chap(id,q,ask){const c=CH.find(x=>x.id===id);cur={c:id,q:q||'',ask,qs:cur.c===id&&cur.qs||c.q};const d=localStorage['d_'+id]||'';
+app.innerHTML=`${head(1,c.e+' '+c.t)}<p class="tip">点一个问题，或者直接讲您想讲的。</p>${cur.qs.map(q=>`<button class="q ${q===cur.q?'on':''}" data-q="${esc(q)}" onclick="cur.q=this.dataset.q;chap('${id}',cur.q,cur.ask)">${esc(q)}</button>`).join('')}
+<div class="card"><b>${esc(cur.q||'自由讲述')}</b><textarea id="t" placeholder="在这里写，或点下面的话筒说…" oninput="localStorage['d_${id}']=this.value">${esc(d)}</textarea>
+<button id="mic" onclick="mic()">🎤 说话</button><button class="p" onclick="saveE()">✔ 保存这一段</button></div>
+<h2>已讲过的</h2>${ents(id).map(e=>`<div class="card"><b>${esc(e.q||'自由讲述')}</b><div class="pre">${esc(e.a)}</div><button class="s no" onclick="edE('${id}','${e.id}')">修改</button><button class="s no" onclick="delE('${id}','${e.id}')">删除</button></div>`).join('')||'<p class="tip">还没有，从上面开始吧。</p>'}`}
+function saveE(){const a=$('#t').value.trim();if(!a)return toast('还没写内容');const id=cur.c,st=S.stories[id]=S.stories[id]||{entries:[]};
+const eid=cur.edit||Date.now().toString(36);const ex=st.entries.find(e=>e.id===eid);if(ex){ex.a=a;ex.t=Date.now()}else st.entries.push({id:eid,q:cur.q,a,t:Date.now()});
+st.memoir=st.memoir;delete localStorage['d_'+id];if(cur.ask){api('/me',{m:'PUT',b:{readMsgs:[cur.ask]}}).catch(()=>{});(S.msgs.find(m=>m.id===cur.ask)||{}).done=1}cur.edit=0;save();toast('已保存 ✔');followUp(id,a)}
+async function followUp(id,a){const q=cur.q;cur.ask=0;chap(id,'');try{const r=await api('/ai/ask',{b:{q,text:a}});cur.qs=[...r.qs,...CH.find(c=>c.id===id).q];cur.q='';chap(id,'');toast('换了几个新问题，您可以接着讲')}catch{}}
+function edE(c,e){const x=S.stories[c].entries.find(y=>y.id===e);cur={c,q:x.q,edit:e,qs:cur.qs};localStorage['d_'+c]=x.a;chap(c,x.q);scrollTo(0,0)}
+function delE(c,e){if(!confirm('确定删除这一段吗？'))return;const x=S.stories[c].entries.find(y=>y.id===e);x.del=1;x.t=Date.now();save();chap(c,cur.q)}
+let rec;function mic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return toast('这个浏览器不支持语音，请用手机自带输入法的话筒键');
+if(rec){rec.stop();return}rec=new R();rec.lang='zh-CN';rec.continuous=true;rec.interimResults=false;$('#mic').textContent='⏹ 正在听…点击停止';
+rec.onresult=e=>{const t=$('#t');for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){t.value+=e.results[i][0].transcript;localStorage['d_'+cur.c]=t.value}};rec.onend=()=>{rec=0;const m=$('#mic');if(m)m.textContent='🎤 说话'};rec.start()}
+function book(){app.innerHTML=`${head(1,'📕 '+esc(S.profile.name)+'的回忆录')}<div id="bk">${CH.map(c=>{const n=ents(c.id).length,m=(S.stories[c.id]||{}).memoir;return n?`<div class="card"><h2>${c.e} ${c.t}</h2>${m?`<div class="pre">${esc(m)}</div>`:ents(c.id).map(e=>`<p class="pre">${esc(e.a)}</p>`).join('')}
+<button class="no" onclick="gen('${c.id}')">✨ ${m?'重新整理':'让AI帮我整理成文'}</button></div>`:''}).join('')||'<p>还没有内容，先去讲几段吧。</p>'}</div>
+<div class="no"><p class="tip">${pro()?'会员：无限整理':'免费整理剩余 '+S.freeLeft+' 章'}。AI 只整理您说的话，不会编造。</p><button class="p" onclick="print()">🖨 打印 / 存为PDF</button><button onclick="dl()">⬇ 下载文字版</button>${pro()?'':'<button onclick="settings()">开通会员</button>'}</div>`}
+async function gen(id){const c=CH.find(x=>x.id===id);toast('正在整理，请稍等一两分钟…');await push();try{const r=await api('/ai/write',{b:{ch:id,title:c.t,entries:ents(id)}});S.stories[id].memoir=r.memoir;S.stories[id].mt=Date.now();S.freeLeft=r.freeLeft;save();book()}catch(e){toast(e.message);if(e.status===402)settings()}}
+function dl(){const t=`${S.profile.name}的回忆录\n\n`+CH.map(c=>ents(c.id).length?`【${c.t}】\n${(S.stories[c.id].memoir)||ents(c.id).map(e=>e.a).join('\n')}\n`:'').join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='人生回忆录.txt';a.click()}
+function fam(){const u=location.origin+'/s/'+S.share;app.innerHTML=`${head(1,'👨‍👩‍👧 分享给家人')}<div class="card"><p>把下面的链接发给子女，他们可以阅读您的故事，还能给您留言、提问。</p><input readonly value="${u}" onclick="this.select()"><button class="p" onclick="navigator.clipboard.writeText('${u}');toast('链接已复制')">复制链接</button><button onclick="if(confirm('旧链接将失效，确定吗？'))api('/share-reset',{b:{}}).then(r=>{S.share=r.share;save();fam()})">换新链接（旧的作废）</button></div>
+<h2>家人的留言</h2>${(S.msgs||[]).slice().reverse().map(m=>`<div class="card"><b>${esc(m.name)}</b> ${m.kind==='ask'?'问：':'说：'}<div class="pre">${esc(m.text)}</div></div>`).join('')||'<p class="tip">还没有留言。</p>'}`}
+function settings(){const d=S.proUntil?new Date(S.proUntil).toLocaleDateString():'';app.innerHTML=`${head(1,'⚙️ 设置/备份')}
+<div class="card"><b>会员</b><p>${pro()?'会员有效至 '+d:'免费版：基础记录不限；整理成文剩余 '+S.freeLeft+' 章'}</p><p class="tip">会员：无限整理、家人共享、导出。请向客服/子女获取兑换码。</p><input id="cd" placeholder="输入兑换码"><button class="p" onclick="api('/redeem',{b:{code:cd.value}}).then(r=>{Object.assign(S,{proUntil:r.proUntil,freeLeft:r.freeLeft});save();toast('开通成功 🎉');settings()}).catch(e=>toast(e.message))">兑换</button></div>
+<div class="card"><b>称呼</b><input id="nm" value="${esc(S.profile.name||'')}"><button onclick="S.profile.name=nm.value;save();toast('已改')">保存</button></div>
+<div class="card"><b>换手机/电脑</b><p class="tip">在新设备打开本网址，点“恢复”，输入下面的家庭密钥（请抄下来放好，别发给外人）：</p><input readonly value="${KEY}" onclick="this.select()"><input id="rk" placeholder="恢复：输入旧家庭密钥"><button onclick="if(rk.value.trim()){KEY=rk.value.trim();localStorage.mk=KEY;S.stories={};push().then(()=>location.reload())}">恢复</button></div>
+<div class="card"><b>备份</b><button onclick="bk()">⬇ 下载全部备份</button><input id="fl" type="file" accept=".json" onchange="rs(this.files[0])"></div>`}
+function bk(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='回忆录备份.json';a.click()}
+function rs(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);S.stories=mergeSt(S.stories,d.stories);S.profile=d.profile||S.profile;save();toast('已恢复');home()}catch{toast('文件不对')}};r.readAsText(f)}
+async function shareView(tk){document.title='人生回忆录';try{const r=await fetch('/api/share/'+tk);const d=await r.json();if(!r.ok)throw 0;
+app.innerHTML=`<h1>📖 ${esc(d.name)}的人生回忆录</h1>${CH.map(c=>{const s=d.stories[c.id];const en=((s||{}).entries||[]).filter(e=>!e.del);return en.length?`<div class="card"><h2>${c.e} ${c.t}</h2>${s.memoir?`<div class="pre">${esc(s.memoir)}</div>`:en.map(e=>`<p class="pre">${esc(e.a)}</p>`).join('')}</div>`:''}).join('')||'<p>还没有内容</p>'}
+<div class="card no"><b>给长辈留言 / 提问</b><input id="nn" placeholder="您的称呼（如：小明）"><textarea id="tx" style="min-height:110px" placeholder="想听他/她讲讲什么？比如：爸，您当年是怎么认识妈的？"></textarea>
+<button class="p" onclick="sm('ask')">提问（会出现在长辈首页）</button><button onclick="sm('note')">只留言</button></div>
+<button class="no" onclick="print()">🖨 打印 / 存PDF</button>`;
+window.sm=k=>fetch('/api/share/'+tk,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:k,name:nn.value,text:tx.value})}).then(r=>r.ok?(toast('已送达 ❤'),tx.value=''):toast('发送失败'))}catch{app.innerHTML='<h1>链接已失效</h1>'}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)push()});boot();
+</script></body></html>
